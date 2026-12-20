@@ -4,6 +4,8 @@
 
 ## Shared trips with Vercel and Supabase
 
+For a member added by name, choose **Members → Manage → Create personal link**. Send it privately to that person. The link works once for 48 hours, including for a closed trip. They sign in or register, then confirm **Link account**. Expenses, deposits and splits stay on the original member. Use **Revoke link** or **Replace link** before redemption if necessary. A regular group invitation is for new members only.
+
 [Set up Vercel with Supabase](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fsanku187%2Ftripledger&project-name=tripledger&repository-name=tripledger-cloud&products=%5B%7B%22integrationSlug%22%3A%22supabase%22%2C%22productSlug%22%3A%22supabase%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
 Use Vercel Hobby for personal trips and select Supabase Free. Stop if prompted for a paid plan. If importing the existing repository, select Other and keep the output directory set to public. Connect Supabase from Storage to the production environment. Use static credentials with the pooled POSTGRES_URL and redeploy if connected after the first deployment. Keep database credentials in Vercel server environment variables only.

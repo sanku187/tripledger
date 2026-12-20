@@ -2,7 +2,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID as uuid,scryptSync} from 'node:crypto'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
-import {change,create,check,str} from './public/model.mjs'
+import {create,check,str} from './public/model.mjs'
+import {membership,linkTrip,updateTrip,viewer,visibleTrip} from './membership.mjs'
 const db=new DatabaseSync(process.env.DB||'ledger.sqlite')
 db.exec('CREATE TABLE IF NOT EXISTS users(id PRIMARY KEY,email UNIQUE,name,password);CREATE TABLE IF NOT EXISTS sessions(token PRIMARY KEY,uid,expires INTEGER);CREATE TABLE IF NOT EXISTS trips(id PRIMARY KEY,code UNIQUE,data)')
 const sql=q=>db.prepare(q)
@@ -25,21 +26,22 @@ function api(req,res,p){
  let t=create(p,u,uuid());p.trip=t.id
  sql('INSERT INTO trips VALUES(?,?,?)').run(t.id,uuid(),JSON.stringify(t))
  }else if(!['state','login','register'].includes(a)){
- let row=a==='join'?sql('SELECT * FROM trips WHERE code=?').get(p.code):sql('SELECT * FROM trips WHERE id=?').get(p.trip)
+ const personalTrip=linkTrip(p)
+ let row=a==='join'&&!personalTrip?sql('SELECT * FROM trips WHERE code=?').get(p.code):sql('SELECT * FROM trips WHERE id=?').get(personalTrip||p.trip)
  check(row,'Trip or invitation unavailable')
  let t=JSON.parse(row.data);p.trip=t.id
- change(t,u,p,uuid())
+ updateTrip(t,u,p)
  sql('UPDATE trips SET data=?,code=? WHERE id=?').run(JSON.stringify(t),['remove','transfer'].includes(a)?uuid():row.code,t.id)
  }
  let list=[],trip
  for(let row of sql('SELECT * FROM trips').iterate()){
  let t=JSON.parse(row.data)
- if(!t.members.some(m=>m.id===u.id))continue
+ if(!membership(t,u))continue
  list.push({id:t.id,name:t.name,last:t.events[0]?.id})
- if(!trip||t.id===p.trip)trip={...t,code:t.admin===u.id?row.code:undefined}
+ if(!trip||t.id===p.trip)trip=visibleTrip(t,u,row.code)
  }
  if(a==='state'&&p.trip===trip?.id&&p.last&&p.last===trip?.events[0]?.id)return {u,list,same:true}
- return {u,list,trip}
+ return {u:viewer(trip,u),list,trip}
 }
 createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')

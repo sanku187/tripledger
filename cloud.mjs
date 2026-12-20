@@ -1,6 +1,7 @@
 import {randomUUID,randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
 import {promisify} from 'node:util'
-import {change,create,check,str} from './public/model.mjs'
+import {create,check,str} from './public/model.mjs'
+import {accountId,linkTrip,updateTrip,viewer,visibleTrip} from './membership.mjs'
 
 const derive=promisify(scrypt)
 const digest=x=>createHash('sha256').update(x).digest('hex')
@@ -74,7 +75,10 @@ export async function request(db,p,token){
   selected=t.id
   await db.query('INSERT INTO tripledger.trips VALUES($1,$2,$3,$4,$5,$6)',[t.id,randomUUID(),[u.id],t.name,randomUUID(),JSON.stringify(t)])
  }else if(!['state','login','register'].includes(a)){
-  const row=a==='join'
+  const personalTrip=linkTrip(p)
+  const row=personalTrip
+   ?await one('SELECT * FROM tripledger.trips WHERE id=$1 FOR UPDATE',[personalTrip])
+   :a==='join'
    ?await one('SELECT * FROM tripledger.trips WHERE code=$1 FOR UPDATE',[str(p.code)])
    :await one('SELECT * FROM tripledger.trips WHERE id=$1 AND $2=ANY(members) FOR UPDATE',[str(selected),u.id])
   check(row,'Trip or invitation unavailable')
@@ -82,7 +86,7 @@ export async function request(db,p,token){
   selected=t.id
   const retained=a==='save'&&p.row&&t.rows.find(r=>r.id===p.row)?.receipt
   if(retained&&p.receipt===retained)p.receipt=''
-  change(t,u,p,randomUUID())
+  updateTrip(t,u,p)
   if(a==='save'){
    let path=retained||''
    if(p.receipt){
@@ -95,7 +99,7 @@ export async function request(db,p,token){
   }
   const code=['remove','transfer'].includes(a)?randomUUID():row.code
   await db.query('UPDATE tripledger.trips SET code=$1,members=$2,name=$3,version=$4,data=$5 WHERE id=$6',
-   [code,t.members.filter(m=>!m.manual).map(m=>m.id),t.name,randomUUID(),JSON.stringify(t),t.id])
+   [code,t.members.filter(m=>!m.manual).map(accountId),t.name,randomUUID(),JSON.stringify(t),t.id])
  }
  const list=(await db.query('SELECT id,name,version AS last FROM tripledger.trips WHERE $1=ANY(members) ORDER BY name,id',[u.id])).rows
  const current=list.find(x=>x.id===selected)||list[0]
@@ -105,6 +109,5 @@ export async function request(db,p,token){
  check(row,'Trip unavailable')
  const trip=row.data
  if(a==='state'&&selected===trip.id&&p.last&&p.last===trip.events[0]?.id)return {u,list,same:true}
- if(u.id===trip.admin)trip.code=row.code
- return {u,list,trip}
+ return {u:viewer(trip,u),list,trip:visibleTrip(trip,u,row.code)}
 }

@@ -50,7 +50,27 @@ function overview(){
  return '<div class="banner"><small>'+icon('pin')+esc(trip.destination)+'</small><h1>'+esc(trip.name)+'</h1><div class="flex">'+icon('calendar')+date(trip.start)+' – '+date(trip.end)+', '+trip.end.slice(0,4)+'</div><div class="flex faces">'+m.slice(0,5).map(avatar).join('')+'<strong>'+m.length+' member'+(m.length===1?'':'s')+'</strong>'+(admin&&!trip.closed?btn('addMember',icon('plus')+' Add member','mini'):'')+'</div></div>'+
  '<div class="stats">'+[['Deposits','Available balance',s.balance,'In trip fund'],['in','Total deposits',s.deposits,'Confirmed deposits'],['out','Total expenses',s.spent,Math.round(s.spent/trip.budget*100)+'% of budget'],['Members','Per person',Math.round(s.spent/m.length),'Average spend']].map(([k,l,v,f])=>'<article><div class="flex"><span class="tile">'+icon(k)+'</span>'+l+'</div><h2>'+money(v)+'</h2><small>'+f+'</small></article>').join('')+'</div><div class="columns"><article><div class="flex"><h3 class="grow">Recent transactions</h3>'+btn('page','View all →','link','Transactions')+'</div>'+rows(active().slice(0,5))+'</article>'+chart()+'</div>'
 }
-function people(){return trip.members.map(m=>'<div class="line">'+avatar(m)+'<span class="grow"><strong>'+esc(m.name)+'</strong><small>'+(m.id===trip.admin?'Admin & treasurer':m.manual?'Manual · No login':'Member')+' · Deposited '+money(s.people[m.id].deposit)+'</small></span>'+(admin&&!trip.closed&&m.id!==user.id?btn('manage','Manage','mini',m.id):'')+'</div>').join('')}
+function people(){return trip.members.map(m=>'<div class="line">'+avatar(m)+'<span class="grow"><strong>'+esc(m.name)+'</strong><small>'+(m.id===trip.admin?'Admin & treasurer':m.manual?'Manual · No login':m.accountId?'Account linked':'Member')+' · Deposited '+money(s.people[m.id].deposit)+'</small></span>'+(admin&&(!trip.closed||m.manual)&&m.id!==user.id?btn('manage','Manage','mini',m.id):'')+'</div>').join('')}
+function manageMember(id){
+ const m=person(id),link=trip.links?.[id]
+ let body='<h3>'+esc(m.name)+'</h3>'
+ if(m.manual){
+  body+='<p>Share privately with this member only. Whoever uses the link first can access this trip and the member’s existing records.</p>'
+  if(demo)body+='<p>Personal links are available in saved trips.</p>'
+  else if(link&&link.expires>Date.now()){
+   body+=input('url','Single-use personal link',location.origin+'/#'+link.code,'text','readonly')+
+    '<p>Expires '+new Date(link.expires).toLocaleString()+'</p>'+btn('copy','Copy link','primary')+
+    btn('makeLink','Replace link','',id)+btn('revokeLink','Revoke link','danger',id)
+  }else body+=btn('makeLink','Create personal link','primary',id)
+ }else if(!trip.closed)body+=btn('transfer','Make admin & treasurer','',id)
+ if(!trip.closed)body+=btn('remove','Remove','danger',id)
+ modal('Manage member',body)
+}
+function joinDialog(){
+ const personal=invite.startsWith('claim.')
+ const note=personal?'Link your signed-in account ('+esc(user.name)+') to the existing member. Only continue if this link was sent privately to you.':'Already listed by the admin? Ask for your personal link instead of using the general invitation.'
+ modal(personal?'Link your account':'Join trip','<p>'+note+'</p>'+input('code','Invitation link or code',invite),'join',personal?'Link account':'Join trip')
+}
 function settlement(){
  return '<p>Shared cash held by '+esc(person(trip.admin).name)+' · '+money(s.balance)+'. Pay or collect through the treasurer.</p><div class="scroll"><table><tr><th>Member</th><th>Deposited</th><th>Personal</th><th>Share</th><th>Settlement</th></tr>'+Object.values(s.people).map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+money(m.deposit)+'</td><td>'+money(m.paid)+'</td><td>'+money(m.share)+'</td><td class="'+(m.net>=0?'green':'')+'">'+(m.net>0?'Receive ':m.net<0?'Pay ':'Even ')+money(Math.abs(m.net))+'</td></tr>').join('')+'</table></div>'
 }
@@ -129,7 +149,10 @@ function edit(kind,r={}){
  let reader=new FileReader();dialog.querySelector('.wide').disabled=true;reader.onload=()=>{receipt=reader.result;dialog.querySelector('.wide').disabled=false};reader.readAsDataURL(f)}
 }
 function summary(r){return r?'<h3>'+esc(r.title)+' · '+money(r.amount)+'</h3><p>'+esc(r.date)+' · '+esc(person(r.owner)?.name)+' · '+esc(r.category)+' · '+(r.deleted?'Deleted':r.pending?'Pending':r.kind==='Deposit'?'Confirmed':r.personal?'Personal':'Trip fund')+'</p>'+Object.entries(r.split).map(([k,n])=>'<p>'+esc(person(k)?.name)+' · '+money(n)+'</p>').join('')+'<p>'+esc(r.notes)+'</p>'+(r.receipt?'<img class="receipt" src="'+esc(r.receipt)+'">':''):''}
-function auth(reg){modal(reg?'Create account':'Sign in',(reg?input('name','Full name'):'')+input('email','Email','','email')+input('password','Password','','password','required minlength="8"')+btn(reg?'login':'register',reg?'Already registered? Sign in':'Create an account','link'),reg?'register':'login',reg?'Create account':'Sign in')}
+function auth(reg){
+ const hint=invite.startsWith('claim.')?'<p>Sign in or create an account to link your existing trip records. You’ll confirm before linking.</p>':''
+ modal(reg?'Create account':'Sign in',hint+(reg?input('name','Full name'):'')+input('email','Email','','email')+input('password','Password','','password','required minlength="8"')+btn(reg?'login':'register',reg?'Already registered? Sign in':'Create an account','link'),reg?'register':'login',reg?'Create account':'Sign in')
+}
 document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;$('#results').innerHTML=results()}})
 document.addEventListener('click',async e=>{
  let b=e.target.closest('[data-a]');if(!b)return
@@ -163,11 +186,12 @@ document.addEventListener('click',async e=>{
  let link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\ufeff'+data.map(row=>row.map(x=>'"'+String(x).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));link.download='TripLedger.csv';link.click();return
  }
  if(demo&&['create','join','invite'].includes(a))return auth(true)
- if(a==='join')return modal('Join trip',input('code','Invitation link or code',invite),'join','Join trip')
+ if(a==='join')return joinDialog()
  if(a==='invite')return modal('Invite members','<p>Anyone with this private link can join.</p>'+input('url','Invitation link',location.origin+'/#'+trip.code,'text','readonly')+btn('copy','Copy link','primary'))
  if(a==='copy'){let el=dialog.querySelector('input');el.select();try{await navigator.clipboard.writeText(el.value);toast('Copied')}catch{toast('Copy the selected link')}return}
- if(a==='addMember')return modal('Add member',input('name','Member name','','text','required maxlength="36" autofocus')+'<p>No invitation or account needed. You can record expenses and deposits for this person. They won’t have login access or receive notifications.</p>','addMember','Add member')
- if(a==='manage')return modal('Manage member',(person(v).manual?'':btn('transfer','Make admin & treasurer','',v))+btn('remove','Remove','danger',v))
+ if(a==='addMember')return modal('Add member',input('name','Member name','','text','required maxlength="36" autofocus')+'<p>No account needed. To give this person access later, select Manage and create a personal link.</p>','addMember','Add member')
+ if(a==='manage')return manageMember(v)
+ if(a==='makeLink'||a==='revokeLink')return send({action:a,target:v})
  if(a==='transfer'||a==='remove')return modal(a==='remove'?'Remove member?':'Transfer admin role?',hidden('target',v)+esc(person(v).name)+' · This resets the invite link.',a,'Confirm')
  if(a==='closeTrip')return modal('Close trip?','All records will become permanently read-only.','close','Close trip')
  if(a==='create'||a==='settings'){
@@ -189,23 +213,28 @@ async function send(p,poll=false){
  else{
  if(poll){
  for(let x of data.list)if(x.last&&list.find(y=>y.id===x.id)?.last!==x.last){
- let message=x.id===data.trip?.id?data.trip.events[0].msg:x.name+' · New activity'
+ let message=x.id===data.trip?.id&&data.trip.events[0]?data.trip.events[0].msg:x.name+' · New activity'
  toast(message);if(window.Notification?.permission==='granted')navigator.serviceWorker?.ready.then(reg=>reg.showNotification('TripLedger',{body:message}))
  }
  if(data.same){list=data.list;return}
  }
  demo=false;user=data.u;list=data.list;trip=data.trip;localStorage.trip=trip?.id||''
  if(['create','join','login','register'].includes(p.action))page='Overview'
- if(p.action==='join'){invite='';history.replaceState(null,'','/')}
+ if(p.action==='join'){if(p.code.startsWith('claim.'))toast('Account linked. Your previous records are available.');invite='';history.replaceState(null,'','/')}
  }}
  if(!poll)dialog.close()
  if(p.action==='addMember'){page='Members';toast('Member added')}
  render()
- if(invite&&!poll&&p.action!=='logout'){if(demo)auth(true);else modal('Join trip',input('code','Invite code',invite),'join','Join trip')}
+ if(p.action==='makeLink'||p.action==='revokeLink')manageMember(p.target)
+ else if(invite&&!poll&&['state','register','login'].includes(p.action)){if(demo)auth(!invite.startsWith('claim.'));else joinDialog()}
  }catch(e){if(dialog.open)$('#error').textContent=e.message;else toast(e.message)}
  finally{busy=false}
 }
 document.body.className=localStorage.theme||''
+window.addEventListener('hashchange',()=>{
+ invite=location.hash.slice(1)
+ if(invite){if(demo)auth(!invite.startsWith('claim.'));else joinDialog()}
+})
 navigator.serviceWorker?.register('./sw.js')
 sample();render();if(!preview)send({action:'state'})
 setInterval(()=>{if(!demo&&!dialog.open&&document.activeElement.id!=='search')send({action:'state',last:list.find(x=>x.id===trip?.id)?.last},true)},8000)
