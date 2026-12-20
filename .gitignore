@@ -1,0 +1,8 @@
+*.sqlite*
+.env
+.env.*
+node_modules/
+*.db
+*.log
+.vercel/
+
