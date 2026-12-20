@@ -1,0 +1,29 @@
+{
+  "name": "trip-expense-app",
+  "version": "1.0.0",
+  "description": "TripLedger shared trip expenses",
+  "scripts": {
+    "test": "node test.mjs && node cloud-test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sanku187/tripledger.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/sanku187/tripledger/issues"
+  },
+  "homepage": "https://github.com/sanku187/tripledger#readme",
+  "engines": {
+    "node": "24.x"
+  },
+  "private": true,
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

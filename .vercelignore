@@ -1,0 +1,11 @@
+*.sqlite*
+*.db
+.env*
+*.log
+*.cmd
+node_modules/
+.git/
+test.mjs
+cloud-test.mjs
+render.yaml
+server.mjs

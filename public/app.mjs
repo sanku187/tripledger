@@ -175,7 +175,7 @@ document.addEventListener('click',async e=>{
  }
 })
 async function send(p,poll=false){
- if(busy)return
+ if(busy){if(!poll)toast('Still syncing. Try again in a moment.');return}
  busy=true
  try{
  if(demo&&!['login','register','state'].includes(p.action)){
@@ -184,7 +184,7 @@ async function send(p,poll=false){
  if(p.personal)p.personal=p.personal==='personal'
  let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trip:trip?.id||localStorage.trip,...p})}),data=await res.json()
  if(data.error)throw Error(data.error)
- if(!data.u){demo=true;sample();page='Overview'}
+ if(!data.u){demo=true;sample();page='Overview';if(poll)toast('Session expired. Sign in again to save changes.')}
  else{
  if(poll){
  for(let x of data.list)if(x.last&&list.find(y=>y.id===x.id)?.last!==x.last){
@@ -206,5 +206,5 @@ async function send(p,poll=false){
 document.body.className=localStorage.theme||''
 navigator.serviceWorker?.register('./sw.js')
 sample();render();if(!preview)send({action:'state'})
-setInterval(()=>{if(!demo&&!dialog.open&&document.activeElement.id!=='search')send({action:'state',last:trip?.events[0]?.id},true)},3500)
+setInterval(()=>{if(!demo&&!dialog.open&&document.activeElement.id!=='search')send({action:'state',last:list.find(x=>x.id===trip?.id)?.last},true)},8000)
 
