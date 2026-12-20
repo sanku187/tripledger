@@ -1,3 +1,4 @@
+const preview=location.hostname.endsWith('.github.io')
 import {create,change,totals,categories} from './model.mjs'
 const $=s=>document.querySelector(s),dialog=$('dialog'),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),uid=()=>crypto.randomUUID(),day=(n=0)=>new Date(Date.now()+86400000*n-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
 let user,trip,list=[],s,page='Overview',demo=true,admin,invite=location.hash.slice(1),busy=false,timer,receipt='',filter='',query=''
@@ -68,7 +69,7 @@ function render(){
  if(trip)s=totals(trip)
  let unread=trip?.events[0]?.id!==localStorage['seen'+trip?.id]&&trip?.events.length&&page!=='Notifications'
  if(page==='Notifications')localStorage['seen'+trip.id]=trip.events[0]?.id
- $('#app').innerHTML='<aside><div class="brand"><img src="/icon.svg">TripLedger</div>'+btn('switch','<span class="grow">'+esc(trip?.name||'Choose trip')+'</span>'+icon('down'),'switch')+'<small>WORKSPACE</small>'+['Overview','Expenses','Deposits','Members','Settlement','Reports','Notifications','Settings'].map(k=>btn('page',icon(k)+k+(k==='Notifications'&&unread?'<i></i>':''),page===k?'selected':'',k)).join('')+'<div class="bottom">'+btn('create',icon('plus')+' New trip')+btn('join','Join with code')+btn('account',avatar(user)+'<span>'+esc(user.name)+'<small>'+(demo?'Demo · Sign in':admin?'Admin & treasurer':'Account')+'</small></span>','line')+'</div></aside><main><header>'+btn('menu',icon('menu'),'mobile')+'<h2 class="grow">'+page+'</h2>'+btn('page',icon('Notifications')+(unread?'<i></i>':''),'bell','Notifications')+(demo?btn('register','Sign up','mini'):'')+'</header><div class="wrap">'+(trip?'<div class="flex actions"><span class="grow">'+(demo?'Sample trip · Changes reset on refresh':trip.closed?'Closed trip':admin?'Admin & treasurer':'Member')+'</span>'+(page==='Overview'?shareButton('summary'):'')+(trip.closed?'':btn('Deposit',icon('in')+' Add deposit')+btn('Expense',icon('plus')+' Add expense','primary'))+'</div>'+content():'<article><h2>Start your trip</h2>'+btn('create','Create trip','primary')+btn('join','Join trip')+'</article>')+'</div></main>'
+ $('#app').innerHTML='<aside><div class="brand"><img src="./icon.svg">TripLedger</div>'+btn('switch','<span class="grow">'+esc(trip?.name||'Choose trip')+'</span>'+icon('down'),'switch')+'<small>WORKSPACE</small>'+['Overview','Expenses','Deposits','Members','Settlement','Reports','Notifications','Settings'].map(k=>btn('page',icon(k)+k+(k==='Notifications'&&unread?'<i></i>':''),page===k?'selected':'',k)).join('')+'<div class="bottom">'+btn('create',icon('plus')+' New trip')+btn('join','Join with code')+btn('account',avatar(user)+'<span>'+esc(user.name)+'<small>'+(preview?'Demo':demo?'Demo · Sign in':admin?'Admin & treasurer':'Account')+'</small></span>','line')+'</div></aside><main><header>'+btn('menu',icon('menu'),'mobile')+'<h2 class="grow">'+page+'</h2>'+btn('page',icon('Notifications')+(unread?'<i></i>':''),'bell','Notifications')+(preview?btn('account','Preview','mini'):demo?btn('register','Sign up','mini'):'')+'</header><div class="wrap">'+(trip?'<div class="flex actions"><span class="grow">'+(demo?'Sample trip · Changes reset on refresh':trip.closed?'Closed trip':admin?'Admin & treasurer':'Member')+'</span>'+(page==='Overview'?shareButton('summary'):'')+(trip.closed?'':btn('Deposit',icon('in')+' Add deposit')+btn('Expense',icon('plus')+' Add expense','primary'))+'</div>'+content():'<article><h2>Start your trip</h2>'+btn('create','Create trip','primary')+btn('join','Join trip')+'</article>')+'</div></main>'
 }
 function shareButton(kind,id=''){
  return btn('whatsapp','Share on WhatsApp','wa',kind+'|'+id)
@@ -135,6 +136,7 @@ document.addEventListener('click',async e=>{
  let {a,v}=b.dataset,r=trip?.rows.find(x=>x.id===v)
  if(a==='menu')return $('aside').classList.toggle('open')
  $('aside').classList.remove('open')
+ if(preview&&['account','register','login','invite','create','join'].includes(a))return modal('Online preview','<p>This sample trip resets when you refresh. Shared accounts and invitations require a connected server.</p>')
  if(a==='dismiss')return dialog.close()
  if(a==='whatsapp')return previewShare(v)
  if(a==='copyMessage'){
@@ -202,7 +204,7 @@ async function send(p,poll=false){
  finally{busy=false}
 }
 document.body.className=localStorage.theme||''
-navigator.serviceWorker?.register('/sw.js')
-sample();render();send({action:'state'})
+navigator.serviceWorker?.register('./sw.js')
+sample();render();if(!preview)send({action:'state'})
 setInterval(()=>{if(!demo&&!dialog.open&&document.activeElement.id!=='search')send({action:'state',last:trip?.events[0]?.id},true)},3500)
 
