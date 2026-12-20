@@ -1,5 +1,9 @@
 # TripLedger
 
+[Open the online demo](https://sanku187.github.io/tripledger/) · Sample data resets on refresh. The demo has no shared accounts.
+
+To host shared trips, import this repository as a [Render Blueprint](https://dashboard.render.com/blueprints). The included render.yaml requests a **paid** web service and 1 GB persistent disk. Review costs before approving. Use the resulting HTTPS service URL for real accounts and invitations.
+
 Shared trip expenses, treasurer-confirmed deposits, balance tracking and settlement reports. WhatsApp sharing opens a message preview. The sender chooses a chat and confirms delivery.
 
 ## Run locally

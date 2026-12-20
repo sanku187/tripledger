@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: tripledger
+    runtime: node
+    plan: starter
+    buildCommand: node --check server.mjs && node --check public/app.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /
+    disk:
+      name: ledger
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "26.8.2"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: DB
+        value: /var/data/ledger.sqlite
+      - key: SECURE
+        value: "1"
