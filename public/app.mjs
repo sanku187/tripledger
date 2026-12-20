@@ -47,16 +47,16 @@ function chart(){
 const active=()=>trip.rows.filter(r=>!r.deleted)
 function overview(){
  let m=trip.members
- return '<div class="banner"><small>'+icon('pin')+esc(trip.destination)+'</small><h1>'+esc(trip.name)+'</h1><div class="flex">'+icon('calendar')+date(trip.start)+' – '+date(trip.end)+', '+trip.end.slice(0,4)+'</div><div class="flex faces">'+m.slice(0,5).map(avatar).join('')+'<strong>'+m.length+' member'+(m.length===1?'':'s')+'</strong>'+(admin&&!trip.closed?btn('invite',icon('plus')+' Invite','mini'):'')+'</div></div>'+
+ return '<div class="banner"><small>'+icon('pin')+esc(trip.destination)+'</small><h1>'+esc(trip.name)+'</h1><div class="flex">'+icon('calendar')+date(trip.start)+' – '+date(trip.end)+', '+trip.end.slice(0,4)+'</div><div class="flex faces">'+m.slice(0,5).map(avatar).join('')+'<strong>'+m.length+' member'+(m.length===1?'':'s')+'</strong>'+(admin&&!trip.closed?btn('addMember',icon('plus')+' Add member','mini'):'')+'</div></div>'+
  '<div class="stats">'+[['Deposits','Available balance',s.balance,'In trip fund'],['in','Total deposits',s.deposits,'Confirmed deposits'],['out','Total expenses',s.spent,Math.round(s.spent/trip.budget*100)+'% of budget'],['Members','Per person',Math.round(s.spent/m.length),'Average spend']].map(([k,l,v,f])=>'<article><div class="flex"><span class="tile">'+icon(k)+'</span>'+l+'</div><h2>'+money(v)+'</h2><small>'+f+'</small></article>').join('')+'</div><div class="columns"><article><div class="flex"><h3 class="grow">Recent transactions</h3>'+btn('page','View all →','link','Transactions')+'</div>'+rows(active().slice(0,5))+'</article>'+chart()+'</div>'
 }
-function people(){return trip.members.map(m=>'<div class="line">'+avatar(m)+'<span class="grow"><strong>'+esc(m.name)+'</strong><small>'+(m.id===trip.admin?'Admin & treasurer':'Member')+' · Deposited '+money(s.people[m.id].deposit)+'</small></span>'+(admin&&!trip.closed&&m.id!==user.id?btn('manage','Manage','mini',m.id):'')+'</div>').join('')}
+function people(){return trip.members.map(m=>'<div class="line">'+avatar(m)+'<span class="grow"><strong>'+esc(m.name)+'</strong><small>'+(m.id===trip.admin?'Admin & treasurer':m.manual?'Manual · No login':'Member')+' · Deposited '+money(s.people[m.id].deposit)+'</small></span>'+(admin&&!trip.closed&&m.id!==user.id?btn('manage','Manage','mini',m.id):'')+'</div>').join('')}
 function settlement(){
  return '<p>Shared cash held by '+esc(person(trip.admin).name)+' · '+money(s.balance)+'. Pay or collect through the treasurer.</p><div class="scroll"><table><tr><th>Member</th><th>Deposited</th><th>Personal</th><th>Share</th><th>Settlement</th></tr>'+Object.values(s.people).map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+money(m.deposit)+'</td><td>'+money(m.paid)+'</td><td>'+money(m.share)+'</td><td class="'+(m.net>=0?'green':'')+'">'+(m.net>0?'Receive ':m.net<0?'Pay ':'Even ')+money(Math.abs(m.net))+'</td></tr>').join('')+'</table></div>'
 }
 function content(){
  if(page==='Overview')return overview()
- if(page==='Members')return '<article>'+(admin&&!trip.closed?btn('invite','Invite member','primary'):'')+people()+'</article>'
+ if(page==='Members')return '<article>'+(admin&&!trip.closed?btn('addMember',icon('plus')+' Add member','primary')+btn('invite','Invite by link'):'')+people()+'</article>'
  if(page==='Settlement')return '<article>'+shareButton('settlement')+settlement()+'</article>'
  if(page==='Reports')return '<article>'+btn('print','Print / PDF')+btn('csv','Export CSV')+shareButton('summary')+'<h3>Budget · '+money(trip.budget)+'</h3>'+settlement()+'</article><div class="columns"><article><h3>Daily expenses</h3>'+[...new Set(active().filter(r=>r.kind==='Expense').map(r=>r.date))].sort().map(d=>'<div class="line"><span class="grow">'+esc(d)+'</span>'+money(active().reduce((n,r)=>n+(r.kind==='Expense'&&r.date===d?r.amount:0),0))+'</div>').join('')+'</article>'+chart()+'</div>'
  if(page==='Notifications')return '<article>'+btn('notify','Enable device alerts')+'<p>Alerts work while this app is open.</p>'+trip.events.map(e=>btn('event','<span>'+esc(e.msg)+'<small>'+new Date(e.time).toLocaleString()+'</small></span>','line',e.id)).join('')+'</article>'
@@ -166,7 +166,8 @@ document.addEventListener('click',async e=>{
  if(a==='join')return modal('Join trip',input('code','Invitation link or code',invite),'join','Join trip')
  if(a==='invite')return modal('Invite members','<p>Anyone with this private link can join.</p>'+input('url','Invitation link',location.origin+'/#'+trip.code,'text','readonly')+btn('copy','Copy link','primary'))
  if(a==='copy'){let el=dialog.querySelector('input');el.select();try{await navigator.clipboard.writeText(el.value);toast('Copied')}catch{toast('Copy the selected link')}return}
- if(a==='manage')return modal('Manage member',btn('transfer','Make admin & treasurer','',v)+btn('remove','Remove','danger',v))
+ if(a==='addMember')return modal('Add member',input('name','Member name','','text','required maxlength="36" autofocus')+'<p>No invitation or account needed. You can record expenses and deposits for this person. They won’t have login access or receive notifications.</p>','addMember','Add member')
+ if(a==='manage')return modal('Manage member',(person(v).manual?'':btn('transfer','Make admin & treasurer','',v))+btn('remove','Remove','danger',v))
  if(a==='transfer'||a==='remove')return modal(a==='remove'?'Remove member?':'Transfer admin role?',hidden('target',v)+esc(person(v).name)+' · This resets the invite link.',a,'Confirm')
  if(a==='closeTrip')return modal('Close trip?','All records will become permanently read-only.','close','Close trip')
  if(a==='create'||a==='settings'){
@@ -198,6 +199,7 @@ async function send(p,poll=false){
  if(p.action==='join'){invite='';history.replaceState(null,'','/')}
  }}
  if(!poll)dialog.close()
+ if(p.action==='addMember'){page='Members';toast('Member added')}
  render()
  if(invite&&!poll&&p.action!=='logout'){if(demo)auth(true);else modal('Join trip',input('code','Invite code',invite),'join','Join trip')}
  }catch(e){if(dialog.open)$('#error').textContent=e.message;else toast(e.message)}

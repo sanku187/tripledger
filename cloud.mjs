@@ -95,7 +95,7 @@ export async function request(db,p,token){
   }
   const code=['remove','transfer'].includes(a)?randomUUID():row.code
   await db.query('UPDATE tripledger.trips SET code=$1,members=$2,name=$3,version=$4,data=$5 WHERE id=$6',
-   [code,t.members.map(m=>m.id),t.name,randomUUID(),JSON.stringify(t),t.id])
+   [code,t.members.filter(m=>!m.manual).map(m=>m.id),t.name,randomUUID(),JSON.stringify(t),t.id])
  }
  const list=(await db.query('SELECT id,name,version AS last FROM tripledger.trips WHERE $1=ANY(members) ORDER BY name,id',[u.id])).rows
  const current=list.find(x=>x.id===selected)||list[0]

@@ -29,10 +29,19 @@ export function change(t,u,p,id){
  if(a==='join'){if(member(u.id))return;t.members.push(u);msg='joined the trip'}
  else {
  check(member(u.id))
- if(a==='settings'){check(admin&&p.currency===t.currency);settings(t,p);msg='updated trip details'}
+ if(a==='addMember'){
+  check(admin)
+  const name=str(p.name,36).replace(/\s+/g,' ')
+  const key=value=>value.trim().replace(/\s+/g,' ').normalize().toLowerCase()
+  check(!t.members.some(m=>key(m.name)===key(name)),'Name already in use. Add a surname or initial.')
+  t.members.push({id:'manual-'+id,name,manual:true})
+  msg='added '+name+' to the trip'
+ }
+ else if(a==='settings'){check(admin&&p.currency===t.currency);settings(t,p);msg='updated trip details'}
  else if(a==='close'){check(admin&&!t.rows.some(r=>r.pending&&!r.deleted),'Resolve pending deposits first');t.closed=true;msg='closed the trip'}
  else if(a==='transfer'||a==='remove'){
  check(admin&&member(p.target)&&p.target!==u.id)
+ check(a!=='transfer'||!member(p.target).manual,'Only a signed-up member can become treasurer')
  msg=(a==='transfer'?'transferred admin rights to ':'removed ')+member(p.target).name
  if(a==='transfer')t.admin=p.target
  else{check(!t.rows.some(r=>r.owner===p.target||Object.hasOwn(r.split,p.target)),'Member has transaction history');t.members=t.members.filter(m=>m.id!==p.target)}
