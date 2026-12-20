@@ -3,7 +3,7 @@ import {totals} from './public/model.mjs'
 process.env.DB=':memory:'
 process.env.PORT='38647'
 process.env.HOST='127.0.0.1'
-await import('./server.mjs')
+await import('./local-server.mjs')
 function client(){
  let cookie=''
  return async (action,p={},status=200)=>{

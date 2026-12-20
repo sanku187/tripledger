@@ -20,7 +20,7 @@ Shared trip expenses, treasurer-confirmed deposits, balance tracking and settlem
 
 Use Node.js 26 with built-in SQLite. No package installation is needed.
 
-1. Run `node server.mjs` from this directory.
+1. Run `node local-server.mjs` from this directory.
 2. Open http://127.0.0.1:3000/ or use the Windows launcher `Start TripLedger.cmd` instead, which uses port 3010.
 3. Explore the temporary sample trip or sign up to save a new trip.
 

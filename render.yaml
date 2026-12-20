@@ -3,8 +3,8 @@ services:
     name: tripledger
     runtime: node
     plan: starter
-    buildCommand: node --check server.mjs && node --check public/app.mjs
-    startCommand: node server.mjs
+    buildCommand: node --check local-server.mjs && node --check public/app.mjs
+    startCommand: node local-server.mjs
     healthCheckPath: /
     disk:
       name: ledger

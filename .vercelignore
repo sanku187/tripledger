@@ -8,4 +8,4 @@ node_modules/
 test.mjs
 cloud-test.mjs
 render.yaml
-server.mjs
+local-server.mjs
