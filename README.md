@@ -1,6 +1,6 @@
 # TripLedger
 
-[Open the online demo](https://sanku187.github.io/tripledger/) · Sample data resets on refresh. The demo has no shared accounts.
+[Open TripLedger](https://tripledger-two.vercel.app/) · Sign up or sign in to save trips. The sample trip resets on refresh.
 
 ## Shared trips with Vercel and Supabase
 

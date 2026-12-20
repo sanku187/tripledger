@@ -1,4 +1,6 @@
 import pg from 'pg'
+import {readFileSync} from 'node:fs'
+import {rootCertificates} from 'node:tls'
 import {schema,authenticate,request} from '../cloud.mjs'
 
 let pool,ready
@@ -6,7 +8,8 @@ async function database(){
  if(!pool){
   const url=new URL(process.env.POSTGRES_URL||process.env.DATABASE_URL)
   for(const k of ['sslmode','ssl','sslcert','sslkey','sslrootcert'])url.searchParams.delete(k)
-  pool=new pg.Pool({connectionString:url.href,ssl:{rejectUnauthorized:true},max:3,connectionTimeoutMillis:8000,idleTimeoutMillis:10000})
+  const ca=[...rootCertificates,readFileSync(new URL('../supabase-ca.crt',import.meta.url),'utf8')]
+  pool=new pg.Pool({connectionString:url.href,ssl:{ca,rejectUnauthorized:true},max:3,connectionTimeoutMillis:8000,idleTimeoutMillis:10000})
   pool.on('error',e=>console.error('Idle connection',e.code))
  }
  if(!ready)ready=pool.query(schema).catch(e=>{ready=null;throw e})

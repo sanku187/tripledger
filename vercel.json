@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "regions": ["bom1"],
+  "functions": {"api/ledger.js": {"includeFiles": "supabase-ca.crt"}},
   "outputDirectory": "public",
   "rewrites": [{"source": "/api", "destination": "/api/ledger"}],
   "headers": [{"source": "/(.*)", "headers": [
